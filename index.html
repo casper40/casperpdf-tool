@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f0f11" />
+  <title>CasperPDF — Local PDF Merge &amp; Split</title>
+  <link rel="preload" href="favicon.png" as="image" type="image/png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon.png" />
+  <link rel="apple-touch-icon" href="favicon.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="favicon.png" alt="CasperPDF" class="logo" width="38" height="38" decoding="sync" onerror="this.style.display='none'" />
+        <div>
+          <h1>CasperPDF</h1>
+          <p class="subtitle">Private, on-device PDF workspace</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="privacy-pill" title="All files stay in your browser memory">
+          <span class="dot"></span>
+          <span class="hide-xs">On-device only</span>
+        </div>
+        <button id="toggle-preview" class="btn-secondary" type="button" aria-expanded="true">
+          Hide Preview
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <main class="workspace">
+        <div class="workspace-head">
+          <div class="segmented-control" role="tablist" aria-label="PDF Tools">
+            <button id="tab-merge" class="seg-btn active" role="tab" aria-selected="true" aria-controls="panel-merge">
+              Merge &amp; Arrange
+            </button>
+            <button id="tab-split" class="seg-btn" role="tab" aria-selected="false" aria-controls="panel-split">
+              Split PDFs
+            </button>
+          </div>
+          <div id="global-stats" class="stats-chip hidden">0 files · 0 pages</div>
+        </div>
+
+        <section id="panel-merge" class="panel active" role="tabpanel" aria-labelledby="tab-merge">
+          <div id="merge-dropzone" class="dropzone" tabindex="0">
+            <input id="merge-input" type="file" accept="application/pdf,.pdf" multiple hidden />
+            <div class="drop-icon" aria-hidden="true">+</div>
+            <p class="drop-title">Drop one or multiple PDFs here</p>
+            <p class="drop-hint">Tap or click to choose multiple files. Drag, rotate, duplicate, or remove individual pages.</p>
+          </div>
+
+          <div id="merge-container" class="hidden">
+            <div class="toolbar">
+              <div class="toolbar-left">
+                <input id="merge-filter" type="search" class="input search-input" placeholder="Filter by file name..." />
+                <span id="merge-summary" class="meta-text">0 pages</span>
+              </div>
+              <div class="toolbar-right">
+                <button id="merge-reverse" class="btn-chip" type="button" title="Reverse page order">Reverse</button>
+                <button id="merge-sort-name" class="btn-chip" type="button" title="Sort pages by source file name">Sort A–Z</button>
+                <button id="merge-add-more" class="btn-chip accent" type="button">+ Add PDFs</button>
+                <button id="merge-clear" class="btn-chip danger" type="button">Clear</button>
+              </div>
+            </div>
+
+            <div id="page-grid" class="page-grid" aria-label="Pages to merge"></div>
+
+            <div class="action-bar">
+              <label class="field-inline">
+                <span>Output name</span>
+                <input id="merge-filename" type="text" class="input" value="merged.pdf" />
+              </label>
+              <button id="merge-run" class="btn-primary" type="button">Merge &amp; Download</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="panel-split" class="panel" role="tabpanel" aria-labelledby="tab-split">
+          <div id="split-dropzone" class="dropzone" tabindex="0">
+            <input id="split-input" type="file" accept="application/pdf,.pdf" multiple hidden />
+            <div class="drop-icon" aria-hidden="true">÷</div>
+            <p class="drop-title">Drop one or multiple PDFs to split</p>
+            <p class="drop-hint">Select multiple files to queue them, extract custom ranges, or burst every page into a ZIP.</p>
+          </div>
+
+          <div id="split-config" class="hidden">
+            <div class="toolbar">
+              <span id="split-queue-summary" class="meta-text">1 file queued</span>
+              <div class="toolbar-right">
+                <button id="split-add-more" class="btn-chip accent" type="button">+ Add PDFs</button>
+                <button id="split-clear" class="btn-chip danger" type="button">Clear</button>
+              </div>
+            </div>
+
+            <div id="split-file-list" class="split-file-list"></div>
+
+            <div class="mode-group">
+              <label class="radio-card">
+                <input type="radio" name="split-mode" value="range" checked />
+                <div>
+                  <strong>Extract page range</strong>
+                  <p>Combine selected pages into one new PDF.</p>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="split-mode" value="burst" />
+                <div>
+                  <strong>Burst all pages</strong>
+                  <p>Save every page as its own PDF inside a .zip.</p>
+                </div>
+              </label>
+            </div>
+
+            <div id="range-input-wrap" class="field">
+              <label for="split-range">Page range <span class="muted">(e.g. 1-3, 5, 8-10)</span></label>
+              <input id="split-range" type="text" class="input" placeholder="1-3, 5" />
+            </div>
+
+            <div class="action-bar">
+              <span id="split-hint" class="meta-text">Ready</span>
+              <button id="split-run" class="btn-primary" type="button">Split &amp; Download</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="status" class="status" aria-live="polite"></div>
+      </main>
+
+      <aside id="preview-pane" class="preview-pane" aria-label="Output Preview">
+        <div class="preview-header">
+          <div class="min-w-0">
+            <h2>Output Preview</h2>
+            <p id="preview-caption" class="meta-text truncate">Select a page to inspect</p>
+          </div>
+          <button id="close-preview" class="icon-btn" type="button" title="Collapse preview" aria-label="Collapse preview">
+            ✕
+          </button>
+        </div>
+
+        <div id="preview-body" class="preview-body">
+          <div id="preview-empty" class="preview-empty">
+            <p>Upload PDFs to preview the exact version that will be downloaded.</p>
+          </div>
+          <canvas id="preview-canvas" class="hidden"></canvas>
+        </div>
+
+        <div id="preview-nav" class="preview-nav hidden">
+          <button id="prev-page" class="btn-secondary small" type="button">Previous</button>
+          <span id="preview-counter" class="meta-text">1 / 1</span>
+          <button id="next-page" class="btn-secondary small" type="button">Next</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</body>
+</html>
+
